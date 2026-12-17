@@ -287,7 +287,7 @@ $('eD').onclick=()=>{if(!editing)return;local=local.filter(x=>x.id!==editing.id)
 function openFin(){
   const T=$('takes');T.textContent='';
   const n=cur.spontan?Object.keys(takes).length:cur.folien.length;
-  for(let i=0;i<n;i++){const d=document.createElement('div');d.textContent=(takes[i]?'✓ ':'○ ')+((cur.folien[i]||{}).titel||'Folie '+(i+1))+(takes[i]?' · '+takes[i].dauer+' Sek.':' · fehlt noch');T.append(d)}
+  for(let i=0;i<n;i++){const d=document.createElement('div');d.textContent=(takes[i]?'✓ ':'○ ')+((cur.folien[i]||{}).titel||'Folie '+(i+1))+(takes[i]?' · '+takes[i].dauer+' Sek.':' · fehlt noch');if(takes[i]){const b=document.createElement('button');b.textContent='Aufs Handy speichern';b.onclick=()=>saveOne(i);d.append(' ',b)}T.append(d)}
   const w=new Date(Date.now()+3600e3);w.setMinutes(0);$('when').value=w.getFullYear()+'-'+pad(w.getMonth()+1)+'-'+pad(w.getDate())+'T'+pad(w.getHours())+':00';
   $('fn').textContent=conn?'':'Noch nicht mit Google Drive verbunden. Richte zuerst das Google-Skript ein, bis dahin kannst du die Folien mit „Aufs Handy“ speichern.';
   $('send').disabled=!conn||!Object.keys(takes).length;$('bar').hidden=true;
@@ -297,6 +297,11 @@ function openFin(){
 document.querySelectorAll('input[name=mode]').forEach(r=>r.onchange=()=>{$('when').hidden=document.querySelector('input[name=mode]:checked').value!=='zeit'});
 $('done').onclick=openFin;
 $('fx').onclick=()=>$('fin').classList.remove('on');
+function takeFile(i){const t=takes[i];const ext=(t.blob.type||'').includes('webm')?'webm':'mp4';
+  return new File([t.blob],today()+'_Story_Folie-'+pad(i+1)+'.'+ext,{type:t.blob.type})}
+async function saveOne(i){const f=takeFile(i);
+  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove()}
 $('dl').onclick=async()=>{
   const ids=Object.keys(takes).map(Number).sort((a,b)=>a-b);
   if(!ids.length){$('fn').textContent='Noch keine Aufnahmen da.';return}
