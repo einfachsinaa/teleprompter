@@ -138,7 +138,7 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px soli
   <label class="opt"><input type="radio" name="mode" value="plan"><div><b>Wie im Redaktionsplan</b><span>Claude plant sie in Buffer zu dem Termin ein, der im Plan steht</span></div></label>
   <label class="opt"><input type="radio" name="mode" value="zeit"><div><b>Zu dieser Zeit</b><span>Du wählst Tag und Uhrzeit</span></div></label>
   <input type="datetime-local" id="when" hidden>
-  <div class="row"><button class="pri" id="send">Abschicken</button><button id="fx">Zurück</button></div>
+  <div class="row"><button class="pri" id="send">Abschicken</button><button id="dl">Aufs Handy speichern</button><button id="fx">Zurück</button></div>
   <div class="bar" id="bar" hidden><i id="barI"></i></div>
   <p class="note" id="fn"></p>
 </section>
@@ -182,21 +182,21 @@ function draw(){
     const s=Math.max(W/w,H/h),dw=w*s,dh=h*s;
     const F=FILTERS.find(x=>x.id===cfg.filter)||FILTERS[0];
     ctx.filter=F.f;ctx.drawImage(cam,(W-dw)/2,(H-dh)/2,dw,dh);
-    if(cfg.filter==='weich'){small.width=Math.round(W/6);small.height=Math.round(H/6);sctx.filter='blur(2px)';sctx.drawImage(cv,0,0,small.width,small.height);ctx.filter='none';ctx.globalAlpha=.38;ctx.drawImage(small,0,0,W,H);ctx.globalAlpha=1}
+    if(cfg.filter==='weich'){small.width=Math.round(W/6);small.height=Math.round(H/6);sctx.filter='none';sctx.drawImage(cv,0,0,small.width,small.height);ctx.filter='none';ctx.globalAlpha=.38;ctx.drawImage(small,0,0,W,H);ctx.globalAlpha=1}
     ctx.filter='none';
   }
-  drawing=requestAnimationFrame(draw);
+  drawing=setTimeout(draw,33);
 }
 function pickMime(){const c=['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];for(const m of c){try{if(MediaRecorder.isTypeSupported(m))return m}catch(e){}}return ''}
 function startRec(){
   let out;
   if(cfg.filter==='normal'){out=stream}            // direkt aufnehmen, beste Qualität
-  else{cancelAnimationFrame(drawing);draw();out=cv.captureStream(30);stream.getAudioTracks().forEach(t=>out.addTrack(t))}
+  else{clearTimeout(drawing);draw();out=cv.captureStream(30);stream.getAudioTracks().forEach(t=>out.addTrack(t))}
   const mime=pickMime();chunks=[];
   const opt={videoBitsPerSecond:5000000,audioBitsPerSecond:128000};if(mime)opt.mimeType=mime;
   rec=new MediaRecorder(out,opt);
   rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
-  rec.onstop=()=>{cancelAnimationFrame(drawing);blob=new Blob(chunks,{type:(rec.mimeType||'video/mp4').split(';')[0]});recTime=(Date.now()-t0)/1000;showReview()};
+  rec.onstop=()=>{clearTimeout(drawing);blob=new Blob(chunks,{type:(rec.mimeType||'video/mp4').split(';')[0]});recTime=(Date.now()-t0)/1000;showReview()};
   const t0=Date.now();rec.start(500);$('rec').classList.add('on');$('rec').setAttribute('aria-label','Aufnahme stoppen');
   clearInterval(window._ti);window._ti=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);$('info').textContent='● Aufnahme '+Math.floor(s/60)+':'+pad(s%60)+(s>=55?' · Story max. 60 Sek.':'')},250);
 }
@@ -297,6 +297,15 @@ function openFin(){
 document.querySelectorAll('input[name=mode]').forEach(r=>r.onchange=()=>{$('when').hidden=document.querySelector('input[name=mode]:checked').value!=='zeit'});
 $('done').onclick=openFin;
 $('fx').onclick=()=>$('fin').classList.remove('on');
+$('dl').onclick=async()=>{
+  const ids=Object.keys(takes).map(Number).sort((a,b)=>a-b);
+  if(!ids.length){$('fn').textContent='Noch keine Aufnahmen da.';return}
+  const files=ids.map(i=>{const t=takes[i];const ext=(t.blob.type||'').includes('webm')?'webm':'mp4';
+    return new File([t.blob],today()+'_Story_Folie-'+pad(i+1)+'.'+ext,{type:t.blob.type})});
+  try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files});$('fn').textContent='Geteilt.';return}}catch(e){if(e.name==='AbortError')return}
+  for(const f of files){const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();await new Promise(r=>setTimeout(r,600))}
+  $('fn').textContent='Gespeichert: '+files.length+(files.length==1?' Datei':' Dateien')+' (Downloads).';
+};
 function b64(bl){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(bl)})}
 function post(body,onp){return new Promise((ok,no)=>{const x=new XMLHttpRequest();x.open('POST',conn.url);x.setRequestHeader('Content-Type','text/plain;charset=utf-8');
   x.upload.onprogress=e=>{if(e.lengthComputable&&onp)onp(e.loaded/e.total)};
