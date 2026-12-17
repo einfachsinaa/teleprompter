@@ -193,7 +193,7 @@ function startRec(){
   if(cfg.filter==='normal'){out=stream}            // direkt aufnehmen, beste Qualität
   else{clearTimeout(drawing);draw();out=cv.captureStream(30);stream.getAudioTracks().forEach(t=>out.addTrack(t))}
   const mime=pickMime();chunks=[];
-  const opt={videoBitsPerSecond:5000000,audioBitsPerSecond:128000};if(mime)opt.mimeType=mime;
+  const opt={videoBitsPerSecond:2500000,audioBitsPerSecond:128000};if(mime)opt.mimeType=mime;
   rec=new MediaRecorder(out,opt);
   rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
   rec.onstop=()=>{clearTimeout(drawing);blob=new Blob(chunks,{type:(rec.mimeType||'video/mp4').split(';')[0]});recTime=(Date.now()-t0)/1000;showReview()};
